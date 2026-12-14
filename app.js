@@ -1,18 +1,18 @@
 // Main application shell: supports live Google Sheets OAuth (GitHub Pages)
 // and local snapshot preview (localhost). Zero innerHTML, strict CSP-compliant.
 
-import { buildHub, footRuns, freshness, nextRace, todayIST } from './plan.js?v=20261128b';
-import { icon } from './charts.js?v=20261128b';
-import { el } from './ui.js?v=20261128b';
-import { fetchLiveAqi, fetchLiveAqiCoords, locateBrowserCoords } from './aqi.js?v=20261128b';
+import { buildHub, footRuns, freshness, nextRace, todayIST } from './plan.js?v=20261214a';
+import { icon } from './charts.js?v=20261214a';
+import { el } from './ui.js?v=20261214a';
+import { fetchLiveAqi, fetchLiveAqiCoords, locateBrowserCoords } from './aqi.js?v=20261214a';
 import {
   fetchLiveSheetSnapshot, isLocalPreviewHost, isOAuthConfigured,
   isSignedIn, signInWithGoogle, signOutGoogle,
-} from './sheets.js?v=20261128b';
+} from './sheets.js?v=20261214a';
 import {
   renderMonthlyView, renderRunningView, renderSleepView,
   renderStrengthView, renderTodayView,
-} from './views.js?v=20261128b';
+} from './views.js?v=20261214a';
 
 const root = document.getElementById('app');
 const CACHE_KEY = 'fh_tab_cache_v1';
@@ -198,7 +198,7 @@ async function handleRefresh() {
     if (err && err.message === 'SESSION_EXPIRED') {
       hub = null;
       state.mode = 'auth';
-      state.authError = 'Google session expired — sign in again to refresh.';
+      state.authError = 'Google session expired - sign in again to refresh.';
     } else {
       state.refreshNote = 'Refresh failed';
     }
@@ -290,7 +290,7 @@ function render() {
       el('div', { class: 'brand-mark', text: 'PG' }),
       el('div', {}, [
         el('div', { class: 'brand-title', text: 'Fitness Hub' }),
-        el('div', { class: 'brand-sub', text: 'Live Telemetry · v3.7' }),
+        el('div', { class: 'brand-sub', text: 'Live Telemetry · v3.8' }),
       ]),
     ]),
     el('nav', { class: 'nav-list', 'aria-label': 'Dashboard sections' }, navItems.map((it) =>

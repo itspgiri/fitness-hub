@@ -6,21 +6,22 @@
 // 5. Monthly Archive & Roadmap (Monthly_Summary + 21-Week Schedule)
 
 import {
-  addDays, allRaces, autoFallback, avg, daysBetween, exerciseHistory, footRuns, formatSet,
-  goalTrajectory, lastLoggedFor, latestRingWith, nextRace, onTrackScorecard, overloadNudge,
-  planned, prettyDate, pullUpProgress, readiness, recalibratePlan, recentWins, runnaProgress,
-  runningPRs, sessionTotals, shoeMileage, shortMonth, sleepDebt7d, sleepSweetSpot,
-  stepTarget, strengthPRWall, sum, trackedExercises, weekView, zone2Low, zone2Max,
-} from './plan.js?v=20261128b';
-import { barChart, icon, lineChart, radialRing, zoneBar } from './charts.js?v=20261128b';
-import { el, kpiCard, legend, pill, safeExternalLink } from './ui.js?v=20261128b';
-import { CITIES } from './aqi.js?v=20261128b';
+  addDays, allRaces, autoFallback, avg, cycleInfo, daysBetween, exerciseHistory, footRuns,
+  formatSet, goalTrajectory, lastLoggedFor, latestRingWith, nextRace, onTrackScorecard,
+  overloadNudge, planned, prettyDate, pullUpProgress, readiness, recalibratePlan, recentWins,
+  runnaProgress, runningPRs, sessionTotals, shoeMileage, shortMonth, sleepDebt7d,
+  sleepSweetSpot, stepTarget, strengthPRWall, sum, trackedExercises, weekView, zone2Low,
+  zone2Max,
+} from './plan.js?v=20261214a';
+import { barChart, icon, lineChart, radialRing, zoneBar } from './charts.js?v=20261214a';
+import { el, kpiCard, legend, pill, safeExternalLink } from './ui.js?v=20261214a';
+import { CITIES } from './aqi.js?v=20261214a';
 
-const fmt = (n, d = 1) => (n === null || n === undefined || !Number.isFinite(n) ? '—' : n.toFixed(d));
-const fmtInt = (n) => (n === null || n === undefined || !Number.isFinite(n) ? '—' : Math.round(n).toLocaleString());
+const fmt = (n, d = 1) => (n === null || n === undefined || !Number.isFinite(n) ? '-' : n.toFixed(d));
+const fmtInt = (n) => (n === null || n === undefined || !Number.isFinite(n) ? '-' : Math.round(n).toLocaleString());
 
 function hrPill(hr, z2Hi) {
-  if (hr === null || hr === undefined) return pill('—', 'muted');
+  if (hr === null || hr === undefined) return pill('-', 'muted');
   const v = Math.round(hr);
   if (v <= z2Hi) return pill(`${v} bpm`, 'green');
   if (v <= 176) return pill(`${v} bpm`, 'amber');
@@ -93,10 +94,17 @@ export function renderTodayView(hub, state, redraw) {
     ]);
   }
 
+  const cyc = cycleInfo(hub, today);
+  const kickerParts = [
+    prettyDate(today, true),
+    wv.weekNum ? `Runna Week ${wv.weekNum} of 21` : 'Training Hub',
+    cyc ? `Cycle Day ${cyc.day} (${cyc.phase})` : null,
+  ].filter(Boolean);
+
   // Minimalist Apple-style Header
   frag.appendChild(el('div', { class: 'page-head' }, [
     el('div', {}, [
-      el('div', { class: 'page-kicker', text: `${prettyDate(today, true)} • ${wv.weekNum ? `Runna Week ${wv.weekNum} of 21` : 'Training Hub'}` }),
+      el('div', { class: 'page-kicker', text: kickerParts.join(' · ') }),
       el('h1', { class: 'page-title', text: 'Overview' }),
     ]),
     el('div', { class: 'chip-row' }, [
@@ -104,7 +112,7 @@ export function renderTodayView(hub, state, redraw) {
       showFeelGoodBtn ? el('button', {
         type: 'button',
         class: `chip${state.toggles.feelGood ? ' active' : ''}`,
-        text: state.toggles.feelGood ? '✓ Back on plan' : 'I feel good — back to plan',
+        text: state.toggles.feelGood ? '✓ Back on plan' : 'I feel good - back to plan',
         onClick: () => {
           const next = !state.toggles.feelGood;
           state.toggles.feelGood = next;
@@ -144,12 +152,12 @@ export function renderTodayView(hub, state, redraw) {
   }
   if (aq && aq.tempC !== null) sourceParts.push(`${aq.tempC.toFixed(1)} °C`);
   if (aq && aq.humidity !== null) sourceParts.push(`${aq.humidity}% RH`);
-  sourceParts.push(`Spontaneous run: 3–5 km ≤ ${z2Hi} bpm`);
+  sourceParts.push(`Spontaneous run: 3-5 km ≤ ${z2Hi} bpm`);
 
   const spontaneousAdvice = state.aqiError
     ? state.aqiError
     : state.toggles.ankle
-      ? 'Ankle swollen — skip running (outdoor or treadmill) today.'
+      ? 'Ankle swollen - skip running (outdoor or treadmill) today.'
       : aq
         ? `${verdict.action} · ${sourceParts.join(' · ')}`
         : verdict.action;
@@ -180,7 +188,7 @@ export function renderTodayView(hub, state, redraw) {
   frag.appendChild(el('section', { class: 'aqi-bar' }, [
     el('div', { class: 'aqi-left' }, [
       el('div', { class: `aqi-badge ${state.toggles.ankle ? 'stop' : verdict.tone}` }, [
-        el('span', { class: 'aqi-num', text: aq && aq.aqi !== null ? String(aq.aqi) : '—' }),
+        el('span', { class: 'aqi-num', text: aq && aq.aqi !== null ? String(aq.aqi) : '-' }),
         el('span', { class: 'aqi-lbl', text: aq && aq.groundAqi !== null ? 'CPCB / US' : 'US AQI' }),
       ]),
       el('div', { style: { minWidth: 0 } }, [
@@ -225,7 +233,7 @@ export function renderTodayView(hub, state, redraw) {
     el('div', { class: 'trajectory-bars' }, [
       el('div', {}, [
         el('div', { class: 'pillar-top' }, [
-          el('span', { text: `Plan Mileage To Date (W1–W${traj.curWeek})` }),
+          el('span', { text: `Plan Mileage To Date (W1-W${traj.curWeek})` }),
           el('span', { class: 'tabular', text: `${traj.actualSoFar} / ${traj.plannedSoFar} km (${traj.planPct}%)` }),
         ]),
         el('div', { class: 'mini-bar', style: { marginTop: '6px' } }, [
@@ -244,7 +252,7 @@ export function renderTodayView(hub, state, redraw) {
       el('div', {}, [
         el('div', { class: 'pillar-top' }, [
           el('span', { text: 'Sleep (7d Avg) · Race Runway' }),
-          el('span', { class: 'tabular', text: `${traj.sleep7 ? traj.sleep7.toFixed(1) + 'h' : '—'} · ${traj.raceDays ?? '—'}d left` }),
+          el('span', { class: 'tabular', text: `${traj.sleep7 ? traj.sleep7.toFixed(1) + 'h' : '-'} · ${traj.raceDays ?? '-'}d left` }),
         ]),
         el('div', { class: 'mini-bar', style: { marginTop: '6px' } }, [
           el('div', { class: 'mini-bar-fill', style: { width: `${Math.max(4, traj.sleepPct)}%`, background: traj.sleepPct >= 90 ? 'var(--green)' : 'var(--indigo)' } }),
@@ -269,7 +277,7 @@ export function renderTodayView(hub, state, redraw) {
   const heroBriefKids = [
     el('div', { class: `status-line ${rdy.level}` }, [
       rdy.level === 'ok' ? '● Ready to Train'
-        : rdy.level === 'stop' ? '● Hard Stop — Ankle'
+        : rdy.level === 'stop' ? '● Hard Stop - Ankle'
           : rdy.level === 'swap' ? '● Consider Swap'
             : '● Easy / Recovery',
     ]),
@@ -301,7 +309,7 @@ export function renderTodayView(hub, state, redraw) {
           value: latestRing.recovery, max: 100, size: 118, stroke: 8,
           color: (latestRing.recovery ?? 0) >= 70 ? '#10d981' : '#f59e0b',
           label: 'Recovery',
-          displayValue: latestRing.recovery !== null ? `${Math.round(latestRing.recovery)}%` : '—',
+          displayValue: latestRing.recovery !== null ? `${Math.round(latestRing.recovery)}%` : '-',
           sublabel: '/ 100',
         }),
         el('span', { class: 'ring-caption', text: recIsPrev ? `Recovery · ${prettyDate(recRing.date, false)}` : 'Recovery' }),
@@ -311,7 +319,7 @@ export function renderTodayView(hub, state, redraw) {
           value: latestRing.sleepScore, max: 100, size: 118, stroke: 8,
           color: '#818cf8',
           label: 'Sleep Score',
-          displayValue: latestRing.sleepScore !== null ? String(Math.round(latestRing.sleepScore)) : '—',
+          displayValue: latestRing.sleepScore !== null ? String(Math.round(latestRing.sleepScore)) : '-',
           sublabel: latestRing.sleep ? `${latestRing.sleep.toFixed(1)}h` : '',
         }),
         el('span', { class: 'ring-caption', text: sleepIsPrev ? `Sleep · ${prettyDate(sleepRing.date, false)}` : 'Sleep' }),
@@ -417,7 +425,7 @@ export function renderTodayView(hub, state, redraw) {
 
   frag.appendChild(el('section', { class: 'ontrack-card' }, onTrackKids));
 
-  // Section 2: 4 Core Biometric Strip (Ultrahuman style — restrained, clear deltas)
+  // Section 2: 4 Core Biometric Strip (Ultrahuman style - restrained, clear deltas)
   const last14 = hub.ringList.slice(-14);
   const hrvDelta = latestRing.hrv !== null && roll7.roll7Hrv ? latestRing.hrv - roll7.roll7Hrv : null;
   const rhrDelta = latestRing.rhr !== null && roll7.roll7Rhr ? latestRing.rhr - roll7.roll7Rhr : null;
@@ -439,26 +447,26 @@ export function renderTodayView(hub, state, redraw) {
       value: fmt(latestRing.sleep, 2),
       unit: 'h',
       badge: deltaEl(sleepDelta, 'h'),
-      sub: `Deep ${latestRing.deepMin ?? '—'}m · REM ${latestRing.remMin ?? '—'}m · Eff ${latestRing.efficiency ?? '—'}%`,
+      sub: `Deep ${latestRing.deepMin ?? '-'}m · REM ${latestRing.remMin ?? '-'}m · Eff ${latestRing.efficiency ?? '-'}%`,
       spark: last14.map((r) => r.sleep),
       color: '#818cf8',
       target: 8,
     }),
     kpiCard({
       label: 'HRV',
-      value: latestRing.hrv !== null ? Math.round(latestRing.hrv) : '—',
+      value: latestRing.hrv !== null ? Math.round(latestRing.hrv) : '-',
       unit: 'ms',
       badge: deltaEl(hrvDelta, ' ms'),
-      sub: `7d avg ${fmt(roll7.roll7Hrv, 1)} ms · Range ${latestRing.minHrv ?? '—'}–${latestRing.maxHrv ?? '—'}`,
+      sub: `7d avg ${fmt(roll7.roll7Hrv, 1)} ms · Range ${latestRing.minHrv ?? '-'}-${latestRing.maxHrv ?? '-'}`,
       spark: last14.map((r) => r.hrv),
       color: '#10d981',
     }),
     kpiCard({
       label: 'Resting HR',
-      value: latestRing.rhr !== null ? Math.round(latestRing.rhr) : '—',
+      value: latestRing.rhr !== null ? Math.round(latestRing.rhr) : '-',
       unit: 'bpm',
       badge: deltaEl(rhrDelta, ' bpm', true),
-      sub: `7d avg ${fmt(roll7.roll7Rhr, 1)} bpm · Sleep min ${latestRing.minHr ?? '—'}`,
+      sub: `7d avg ${fmt(roll7.roll7Rhr, 1)} bpm · Sleep min ${latestRing.minHr ?? '-'}`,
       spark: last14.map((r) => r.rhr),
       color: '#a1a1aa',
     }),
@@ -467,7 +475,7 @@ export function renderTodayView(hub, state, redraw) {
       value: fmt(latestRing.skinTemp, 2),
       unit: '°C',
       badge: latestRing.vo2Max ? el('span', { class: 'kpi-delta neutral', text: `VO2 ${fmt(latestRing.vo2Max, 0)}` }) : null,
-      sub: `Movement ${latestRing.movement ?? '—'}/100 · ${latestRing.bedtime || '—'} → ${latestRing.wakeTime || '—'}`,
+      sub: `Movement ${latestRing.movement ?? '-'}/100 · ${latestRing.bedtime || '-'} → ${latestRing.wakeTime || '-'}`,
       spark: last14.map((r) => r.skinTemp),
       color: '#38bdf8',
     }),
@@ -486,7 +494,7 @@ export function renderTodayView(hub, state, redraw) {
       el('div', { class: 'week-metrics' }, [
         el('div', { class: 'week-metric' }, [
           el('span', { class: 'week-metric-lbl', text: 'Runs' }),
-          el('span', { class: 'week-metric-val', text: `${wv.runKm} / ${wv.weekKm ?? '—'} km` }),
+          el('span', { class: 'week-metric-val', text: `${wv.runKm} / ${wv.weekKm ?? '-'} km` }),
           el('span', { class: 'week-metric-bar' }, [
             el('span', {
               class: `week-metric-fill${runPct >= 100 ? ' done' : ''}`,
@@ -504,10 +512,16 @@ export function renderTodayView(hub, state, redraw) {
     el('div', { class: 'week-strip' }, wv.days.map((d) => {
       const planLbl = d.planned.type === 'run'
         ? (d.planned.km ? `${d.planned.km} km` : 'Run')
-        : d.planned.session.replace('Upper ', 'Up ');
-      const subLbl = d.actualKm > 0 ? `${d.actualKm} km`
-        : d.gymTitle ? 'Done'
-          : d.steps !== null ? `${(d.steps / 1000).toFixed(1)}k` : '—';
+        : d.planned.type === 'both'
+          ? (d.planned.km ? `Up + ${d.planned.km}k` : 'Up + Run')
+          : d.planned.session
+            .replace('Lower Body ', 'Lower ')
+            .replace('Upper Body', 'Upper')
+            .replace('Rest (makeup buffer)', 'Rest');
+      const subLbl = d.actualKm > 0 && d.gymTitle ? `Gym + ${d.actualKm}k`
+        : d.actualKm > 0 ? `${d.actualKm} km`
+          : d.gymTitle ? 'Done'
+            : d.steps !== null ? `${(d.steps / 1000).toFixed(1)}k` : '-';
       return el('button', {
         type: 'button',
         class: `day-tile${d.isToday ? ' today' : ''}${d.date === selectedDay ? ' selected' : ''}`,
@@ -557,8 +571,10 @@ function buildPrescriptionCard(hub, day, planDay, state, redraw) {
   ]));
 
   const titleText = planDay.type === 'run' && planDay.km
-    ? `${planDay.session} — ${planDay.km} km`
-    : planDay.session;
+    ? `${planDay.session} (${planDay.km} km)`
+    : planDay.type === 'both' && planDay.km
+      ? `${planDay.gymBlock || 'Upper Body'} + ${planDay.km} km Run`
+      : planDay.session;
   card.appendChild(el('h2', { class: 'session-hero-title', text: useFallback ? fb.headline : titleText }));
 
   // Smart Auto-Fallback Coach Callout
@@ -573,11 +589,11 @@ function buildPrescriptionCard(hub, day, planDay, state, redraw) {
     ]));
   }
 
-  if (planDay.type === 'run') {
+  if (planDay.type === 'run' || planDay.type === 'both') {
     card.appendChild(el('div', { class: 'spec-row' }, [
       el('div', { class: 'spec-item' }, [el('span', { class: 'spec-k', text: 'Distance' }), el('span', { class: 'spec-v tabular', text: planDay.km ? `${planDay.km} km` : 'Easy' })]),
-      el('div', { class: 'spec-item' }, [el('span', { class: 'spec-k', text: 'Heart Rate Cap' }), el('span', { class: 'spec-v tabular', text: `${z2Lo}–${z2Hi} bpm` })]),
-      el('div', { class: 'spec-item' }, [el('span', { class: 'spec-k', text: 'Execution' }), el('span', { class: 'spec-v', text: 'Easy pace · walk breaks if > 163' })]),
+      el('div', { class: 'spec-item' }, [el('span', { class: 'spec-k', text: 'Heart Rate Cap' }), el('span', { class: 'spec-v tabular', text: `${z2Lo}-${z2Hi} bpm` })]),
+      el('div', { class: 'spec-item' }, [el('span', { class: 'spec-k', text: 'KM 1 Pacing' }), el('span', { class: 'spec-v', text: 'Strict <= 9:45-10:00/km · walk if > 163' })]),
     ]));
 
     const pre = hub.plan.warmup.pre_run || [];
@@ -592,18 +608,23 @@ function buildPrescriptionCard(hub, day, planDay, state, redraw) {
     }
     const runLink = safeExternalLink(hub.plan.link.run_cards, 'Swipe Cards ↗');
     if (runLink) actions.push(runLink);
-    card.appendChild(el('div', { class: 'chip-row' }, actions));
+    card.appendChild(el('div', { class: 'chip-row', style: { marginBottom: planDay.type === 'both' ? '14px' : '0' } }, actions));
 
     if (state.warmupOpen && pre.length) {
-      card.appendChild(el('div', { class: 'hairline-list', style: { marginTop: '12px' } }, pre.map((w) =>
+      card.appendChild(el('div', { class: 'hairline-list', style: { marginTop: '12px', marginBottom: planDay.type === 'both' ? '14px' : '0' } }, pre.map((w) =>
         el('div', { class: 'hairline-row' }, [
           el('div', {}, [el('div', { class: 'row-title', text: w.move }), el('div', { class: 'row-sub', text: w.cue })]),
           el('div', { class: 'row-right', text: w.dose }),
         ]),
       )));
     }
-  } else if (planDay.type === 'gym') {
-    const list = hub.plan.exercises[planDay.session] || [];
+  }
+  if (planDay.type === 'gym' || planDay.type === 'both') {
+    const blockKey = planDay.gymBlock || planDay.session;
+    const list = hub.plan.exercises[blockKey] || [];
+    if (planDay.type === 'both' && list.length) {
+      card.appendChild(el('div', { class: 'card-title', text: `${blockKey} Block`, style: { marginTop: '6px', marginBottom: '6px' } }));
+    }
     card.appendChild(el('div', { class: 'hairline-list' }, list.map((ex, idx) => {
       const last = lastLoggedFor(hub, ex, day);
       const nudge = !useFallback ? overloadNudge(last) : null;
@@ -636,10 +657,11 @@ function buildPrescriptionCard(hub, day, planDay, state, redraw) {
     })));
     const gymLink = safeExternalLink(hub.plan.link.gym_cards, 'Gym Swipe Cards ↗');
     if (gymLink) card.appendChild(el('div', { style: { marginTop: '14px' } }, [gymLink]));
-  } else {
+  }
+  if (planDay.type === 'rest') {
     card.appendChild(el('p', {
       class: 'hero-text',
-      text: 'Rest day — hit your 7,500+ step floor with easy walks, hydrate, prioritize protein, and aim for 8 h of sleep.',
+      text: 'Rest day - hit your 7,500+ step floor with easy walks, hydrate, prioritize protein, and aim for 8 h of sleep.',
     }));
   }
 
@@ -695,7 +717,7 @@ export function renderRunningView(hub, state, redraw) {
   frag.appendChild(el('div', { class: 'page-head' }, [
     el('div', {}, [
       el('h1', { class: 'page-title', text: 'Running & 10K Lab' }),
-      el('p', { class: 'page-sub', text: `Runna 21-Week Build • Zone 2 Aerobic Cap ${z2Lo}–${z2Hi} bpm • ${runs.length} runs & ${allCardio.length - runs.length} walks synced` }),
+      el('p', { class: 'page-sub', text: `Runna 21-Week Build • Zone 2 Aerobic Cap ${z2Lo}-${z2Hi} bpm • ${runs.length} runs & ${allCardio.length - runs.length} walks synced` }),
     ]),
   ]));
 
@@ -704,14 +726,14 @@ export function renderRunningView(hub, state, redraw) {
     kpiCard({ label: 'Total Run Distance', value: fmt(totalRunKm, 1), unit: 'km', sub: `${runs.length} Strava runs logged`, color: '#38bdf8' }),
     kpiCard({
       label: 'Avg Run Heart Rate',
-      value: avgRunHr ? Math.round(avgRunHr) : '—',
+      value: avgRunHr ? Math.round(avgRunHr) : '-',
       unit: 'bpm',
       sub: `Target ≤ ${z2Hi} bpm (Zone 2)`,
       badge: hrPill(avgRunHr, z2Hi),
     }),
     kpiCard({
       label: 'Avg Time in Zone 2',
-      value: avgZ2 !== null ? fmt(avgZ2, 1) : '—',
+      value: avgZ2 !== null ? fmt(avgZ2, 1) : '-',
       unit: '%',
       sub: `${runs.filter((r) => r.z2pct !== null).length} runs with HR stream`,
       color: '#22c55e',
@@ -733,13 +755,13 @@ export function renderRunningView(hub, state, redraw) {
       ]),
       el('div', { style: { display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', fontWeight: 600 } }, [
         el('span', { text: 'Longest Run vs 10 km Goal' }),
-        el('span', { class: 'tabular', text: longestRun ? `${longestRun.km.toFixed(2)} / 10.0 km (${prettyDate(longestRun.date, false)})` : '—' }),
+        el('span', { class: 'tabular', text: longestRun ? `${longestRun.km.toFixed(2)} / 10.0 km (${prettyDate(longestRun.date, false)})` : '-' }),
       ]),
       el('div', { class: 'prog-track' }, [el('div', { class: 'prog-fill', style: { width: `${longestPct.toFixed(1)}%` } })]),
       el('div', { class: 'detail-grid', style: { marginTop: '10px' } }, [
         el('div', { class: 'detail-kv' }, [
           el('span', { class: 'detail-k', text: 'Avg Cardiac Drift' }),
-          el('span', { class: 'detail-v tabular', text: avgDrift !== null ? `${avgDrift.toFixed(1)}%` : '—' }),
+          el('span', { class: 'detail-v tabular', text: avgDrift !== null ? `${avgDrift.toFixed(1)}%` : '-' }),
         ]),
         el('div', { class: 'detail-kv' }, [
           el('span', { class: 'detail-k', text: 'Drift Goal' }),
@@ -800,11 +822,11 @@ export function renderRunningView(hub, state, redraw) {
     el('div', { class: 'card-head' }, [
       el('div', {}, [
         el('h3', { class: 'card-title', text: 'Avg Heart Rate per Run vs Zone 2 Band' }),
-        el('div', { class: 'card-sub', text: `Shaded green band = Zone 2 (${z2Lo}–${z2Hi} bpm)` }),
+        el('div', { class: 'card-sub', text: `Shaded green band = Zone 2 (${z2Lo}-${z2Hi} bpm)` }),
       ]),
       legend([
         { color: '#22c55e', label: `In Z2 (≤${z2Hi})` },
-        { color: '#f59e0b', label: 'Z3 (164–176)' },
+        { color: '#f59e0b', label: 'Z3 (164-176)' },
         { color: '#f43f5e', label: 'Hot (>176)' },
       ]),
     ]),
@@ -820,7 +842,7 @@ export function renderRunningView(hub, state, redraw) {
       yMin: 120,
       yMax: 195,
       yUnit: '',
-      band: { low: z2Lo, high: z2Hi, color: '#22c55e', label: `ZONE 2 (${z2Lo}–${z2Hi} bpm)` },
+      band: { low: z2Lo, high: z2Hi, color: '#22c55e', label: `ZONE 2 (${z2Lo}-${z2Hi} bpm)` },
       height: 230,
     }),
   ]);
@@ -859,7 +881,7 @@ export function renderRunningView(hub, state, redraw) {
     el('div', { class: 'card' }, [
       el('div', { class: 'card-head' }, [
         el('h3', { class: 'card-title' }, [icon('shoe', 16), 'Shoe Mileage Tracker']),
-        el('span', { class: 'card-sub', text: 'Replace around 600–700 km' }),
+        el('span', { class: 'card-sub', text: 'Replace around 600-700 km' }),
       ]),
       ...shoes.map((sh) => {
         const pct = Math.min(100, (sh.km / 650) * 100);
@@ -890,12 +912,12 @@ export function renderRunningView(hub, state, redraw) {
         a.name,
         a.prs > 0 ? el('span', { style: { marginLeft: '6px' } }, [pill(`${a.prs} PR`, 'amber')]) : null,
       ]),
-      el('td', { text: a.km !== null ? `${a.km.toFixed(2)} km` : '—' }),
-      el('td', { text: a.pace ? `${a.pace} /km` : '—' }),
-      el('td', { text: a.movingMin !== null ? `${Math.round(a.movingMin)}m` : '—' }),
+      el('td', { text: a.km !== null ? `${a.km.toFixed(2)} km` : '-' }),
+      el('td', { text: a.pace ? `${a.pace} /km` : '-' }),
+      el('td', { text: a.movingMin !== null ? `${Math.round(a.movingMin)}m` : '-' }),
       el('td', {}, [hrPill(a.avgHr, z2Hi)]),
       el('td', {}, [zoneBar({ z1: a.z1, z2: a.z2, z3: a.z3, z4: a.z4, z5: a.z5 })]),
-      el('td', { text: a.z2pct !== null ? `${a.z2pct}%` : '—' }),
+      el('td', { text: a.z2pct !== null ? `${a.z2pct}%` : '-' }),
     ]);
     tbody.appendChild(tr);
 
@@ -935,7 +957,7 @@ export function renderRunningView(hub, state, redraw) {
     ]),
     el('div', { class: 'table-wrap' }, [
       el('table', { class: 'data-table' }, [
-        el('thead', {}, [el('tr', {}, ['Date', 'Activity', 'Dist', 'Pace', 'Time', 'Avg HR', 'Z1–Z5 Zones', 'Z2 %'].map((h) => el('th', { text: h })))]),
+        el('thead', {}, [el('tr', {}, ['Date', 'Activity', 'Dist', 'Pace', 'Time', 'Avg HR', 'Z1-Z5 Zones', 'Z2 %'].map((h) => el('th', { text: h })))]),
         tbody,
       ]),
     ]),
@@ -971,11 +993,11 @@ export function renderStrengthView(hub, state, redraw) {
   // Top 4 KPIs
   frag.appendChild(el('section', { class: 'grid grid-4' }, [
     kpiCard({ label: 'Strength Workouts', value: hub.sessions.length, sub: `${parsedSessions.length} Hevy set-parsed` }),
-    kpiCard({ label: 'Total Sets Logged', value: fmtInt(totalSets), sub: 'Across Upper A, Lower & Upper B', color: '#f59e0b' }),
+    kpiCard({ label: 'Total Sets Logged', value: fmtInt(totalSets), sub: 'Across Lower A, Lower B & Upper', color: '#f59e0b' }),
     kpiCard({ label: 'Total Volume Lifted', value: `${(totalVol / 1000).toFixed(1)}t`, sub: `${fmtInt(totalVol)} kg cumulative tonnage`, color: '#22c55e' }),
     kpiCard({
       label: 'Assisted Pull-Up',
-      value: pullUp ? pullUp.best : '—',
+      value: pullUp ? pullUp.best : '-',
       unit: 'kg assist',
       sub: pullUp ? `Down from ${pullUp.start} kg → goal 0 kg` : 'Lower = stronger',
       badge: pullUp ? pill(`-${pullUp.start - pullUp.best} kg`, 'green') : null,
@@ -1056,7 +1078,7 @@ export function renderStrengthView(hub, state, redraw) {
       ]),
       el('div', { class: 'pr-grid' }, prWall.map((p) => el('div', { class: 'pr-tile' }, [
         el('div', { class: 'pr-name', text: p.name, title: p.name }),
-        el('div', { class: 'pr-val', text: `${p.bestKg} kg × ${p.bestReps ?? '—'}` }),
+        el('div', { class: 'pr-val', text: `${p.bestKg} kg × ${p.bestReps ?? '-'}` }),
         el('div', {
           class: 'pr-sub',
           text: p.inverted
@@ -1087,16 +1109,15 @@ export function renderStrengthView(hub, state, redraw) {
     }),
   ]));
 
-  // Switchable: Workout History vs Gym Block Cues
+  // Switchable: Workout History vs Gym Block Cues (dynamic from Plan_Config)
+  const blockNames = Object.keys(hub.plan.exercises || {});
   const subTab = state.strengthTab || 'history';
   const bottomCard = el('section', { class: 'card' });
   bottomCard.appendChild(el('div', { class: 'card-head' }, [
-    el('h3', { class: 'card-title', text: subTab === 'history' ? 'Workout History (Set-by-Set)' : 'Gym Program Blocks & Cues' }),
+    el('h3', { class: 'card-title', text: subTab === 'history' ? 'Workout History (Set-by-Set)' : `${subTab} Program & Cues` }),
     el('div', { class: 'seg-group' }, [
       ['history', 'Workout History'],
-      ['Upper A', 'Upper A'],
-      ['Lower', 'Lower'],
-      ['Upper B', 'Upper B'],
+      ...blockNames.map((b) => [b, b.replace('Lower Body ', 'Lower ').replace('Upper Body', 'Upper')]),
     ].map(([k, lbl]) => el('button', {
       type: 'button',
       class: `seg-btn${subTab === k ? ' active' : ''}`,
@@ -1116,10 +1137,10 @@ export function renderStrengthView(hub, state, redraw) {
       }, [
         el('td', { class: 'strong', text: prettyDate(s.date, false) }),
         el('td', { class: 'strong', text: s.title }),
-        el('td', { text: s.durationMin ? `${Math.round(s.durationMin)}m` : '—' }),
+        el('td', { text: s.durationMin ? `${Math.round(s.durationMin)}m` : '-' }),
         el('td', { text: totals.sets ? `${totals.sets} sets` : 'Summary only' }),
-        el('td', { text: totals.kg ? `${fmtInt(totals.kg)} kg` : '—' }),
-        el('td', { text: s.kcal ? `${Math.round(s.kcal)} kcal` : '—' }),
+        el('td', { text: totals.kg ? `${fmtInt(totals.kg)} kg` : '-' }),
+        el('td', { text: s.kcal ? `${Math.round(s.kcal)} kcal` : '-' }),
       ]));
 
       if (isOpen && s.sets.length) {
@@ -1202,9 +1223,9 @@ export function renderSleepView(hub, state, redraw) {
 
   // 4 Range Summary KPIs
   frag.appendChild(el('section', { class: 'grid grid-4' }, [
-    kpiCard({ label: 'Avg Sleep', value: fmt(avgSleep, 2), unit: 'h', sub: `Avg Score ${avgScore ? Math.round(avgScore) : '—'}/100 • Target 8.0h`, color: '#818cf8' }),
-    kpiCard({ label: 'Avg Sleep HRV', value: avgHrv ? fmt(avgHrv, 1) : '—', unit: 'ms', sub: `Avg Recovery ${fmt(avg(slice.map((r) => r.recovery)), 0)}/100`, color: '#22c55e' }),
-    kpiCard({ label: 'Avg Sleep RHR', value: avgRhr ? fmt(avgRhr, 1) : '—', unit: 'bpm', sub: `Avg Skin Temp ${fmt(avg(slice.map((r) => r.skinTemp)), 2)} °C`, color: '#f43f5e' }),
+    kpiCard({ label: 'Avg Sleep', value: fmt(avgSleep, 2), unit: 'h', sub: `Avg Score ${avgScore ? Math.round(avgScore) : '-'}/100 • Target 8.0h`, color: '#818cf8' }),
+    kpiCard({ label: 'Avg Sleep HRV', value: avgHrv ? fmt(avgHrv, 1) : '-', unit: 'ms', sub: `Avg Recovery ${fmt(avg(slice.map((r) => r.recovery)), 0)}/100`, color: '#22c55e' }),
+    kpiCard({ label: 'Avg Sleep RHR', value: avgRhr ? fmt(avgRhr, 1) : '-', unit: 'bpm', sub: `Avg Skin Temp ${fmt(avg(slice.map((r) => r.skinTemp)), 2)} °C`, color: '#f43f5e' }),
     kpiCard({ label: 'Avg Daily Steps', value: fmtInt(avgSteps), sub: `${stepHitPct}% of days hit ≥ ${sTarget.toLocaleString()}`, badge: pill(`${stepHitPct}% hit`, stepHitPct >= 65 ? 'green' : 'amber') }),
   ]));
 
@@ -1226,10 +1247,10 @@ export function renderSleepView(hub, state, redraw) {
       ]),
       el('div', { class: 'sweet-grid' }, sweet.map((b) => el('div', { class: `sweet-cell${bestBucket && b.id === bestBucket.id ? ' best' : ''}` }, [
         el('div', { class: 'pr-name', text: b.label }),
-        el('div', { class: 'pr-val', text: b.avgScore !== null ? `${Math.round(b.avgScore)} score` : '—' }),
+        el('div', { class: 'pr-val', text: b.avgScore !== null ? `${Math.round(b.avgScore)} score` : '-' }),
         el('div', {
           class: 'pr-sub',
-          text: b.nights ? `${fmt(b.avgSleep, 1)}h · HRV ${b.avgHrv ? Math.round(b.avgHrv) : '—'} ms · ${b.nights}n` : 'No nights',
+          text: b.nights ? `${fmt(b.avgSleep, 1)}h · HRV ${b.avgHrv ? Math.round(b.avgHrv) : '-'} ms · ${b.nights}n` : 'No nights',
         }),
       ]))),
     ]),
@@ -1243,15 +1264,15 @@ export function renderSleepView(hub, state, redraw) {
       el('div', { class: 'detail-grid' }, [
         el('div', { class: 'detail-kv' }, [
           el('span', { class: 'detail-k', text: '7d Avg Sleep' }),
-          el('span', { class: 'detail-v tabular', text: debt.avgHr !== null ? `${debt.avgHr.toFixed(2)}h / 8.0h` : '—' }),
+          el('span', { class: 'detail-v tabular', text: debt.avgHr !== null ? `${debt.avgHr.toFixed(2)}h / 8.0h` : '-' }),
         ]),
         el('div', { class: 'detail-kv' }, [
           el('span', { class: 'detail-k', text: 'Restorative Sleep' }),
-          el('span', { class: 'detail-v tabular', text: avgRestorative !== null ? `${Math.round(avgRestorative)}%` : '—' }),
+          el('span', { class: 'detail-v tabular', text: avgRestorative !== null ? `${Math.round(avgRestorative)}%` : '-' }),
         ]),
         el('div', { class: 'detail-kv' }, [
           el('span', { class: 'detail-k', text: 'Weekly Active Min' }),
-          el('span', { class: 'detail-v tabular', text: latestWeeklyActive !== null ? `${Math.round(latestWeeklyActive)} min` : '—' }),
+          el('span', { class: 'detail-v tabular', text: latestWeeklyActive !== null ? `${Math.round(latestWeeklyActive)} min` : '-' }),
         ]),
       ]),
       el('div', { class: 'prog-track', style: { marginTop: '14px' } }, [
@@ -1279,7 +1300,7 @@ export function renderSleepView(hub, state, redraw) {
     barChart({
       items: slice.map((r) => ({
         label: prettyDate(r.date, false),
-        tooltip: `${r.date} (Score ${r.sleepScore ?? '—'})`,
+        tooltip: `${r.date} (Score ${r.sleepScore ?? '-'})`,
         deep: r.deepMin ? Math.round((r.deepMin / 60) * 100) / 100 : 0,
         rem: r.remMin ? Math.round((r.remMin / 60) * 100) / 100 : 0,
         light: r.lightMin ? Math.round((r.lightMin / 60) * 100) / 100 : 0,
@@ -1364,15 +1385,15 @@ export function renderSleepView(hub, state, redraw) {
         el('thead', {}, [el('tr', {}, ['Date', 'Score', 'Sleep', 'Deep / REM', 'Eff', 'Bed → Wake', 'RHR', 'HRV', 'Recovery', 'Steps'].map((h) => el('th', { text: h })))]),
         el('tbody', {}, recent14.map((r) => el('tr', {}, [
           el('td', { class: 'strong', text: prettyDate(r.date, true) }),
-          el('td', {}, [pill(r.sleepScore ?? '—', (r.sleepScore ?? 0) >= 80 ? 'green' : (r.sleepScore ?? 0) >= 65 ? 'indigo' : 'amber')]),
-          el('td', { class: 'strong', text: r.sleep ? `${r.sleep.toFixed(2)}h` : '—' }),
-          el('td', { text: `${r.deepMin ?? '—'}m / ${r.remMin ?? '—'}m` }),
-          el('td', { text: r.efficiency ? `${r.efficiency}%` : '—' }),
-          el('td', { text: r.bedtime && r.wakeTime ? `${r.bedtime} → ${r.wakeTime}` : '—' }),
-          el('td', { text: r.rhr ? `${Math.round(r.rhr)}` : '—' }),
-          el('td', { text: r.hrv ? `${Math.round(r.hrv)} ms` : '—' }),
-          el('td', { text: r.recovery ? `${Math.round(r.recovery)}` : '—' }),
-          el('td', { text: r.steps !== null ? r.steps.toLocaleString() : '—' }),
+          el('td', {}, [pill(r.sleepScore ?? '-', (r.sleepScore ?? 0) >= 80 ? 'green' : (r.sleepScore ?? 0) >= 65 ? 'indigo' : 'amber')]),
+          el('td', { class: 'strong', text: r.sleep ? `${r.sleep.toFixed(2)}h` : '-' }),
+          el('td', { text: `${r.deepMin ?? '-'}m / ${r.remMin ?? '-'}m` }),
+          el('td', { text: r.efficiency ? `${r.efficiency}%` : '-' }),
+          el('td', { text: r.bedtime && r.wakeTime ? `${r.bedtime} → ${r.wakeTime}` : '-' }),
+          el('td', { text: r.rhr ? `${Math.round(r.rhr)}` : '-' }),
+          el('td', { text: r.hrv ? `${Math.round(r.hrv)} ms` : '-' }),
+          el('td', { text: r.recovery ? `${Math.round(r.recovery)}` : '-' }),
+          el('td', { text: r.steps !== null ? r.steps.toLocaleString() : '-' }),
         ]))),
       ]),
     ]),
@@ -1392,9 +1413,42 @@ export function renderMonthlyView(hub) {
   frag.appendChild(el('div', { class: 'page-head' }, [
     el('div', {}, [
       el('h1', { class: 'page-title', text: 'Monthly Archive & 21-Week Roadmap' }),
-      el('p', { class: 'page-sub', text: `Live rollups from Monthly_Summary (${hub.monthly.length} months) & Runna schedule` }),
+      el('p', { class: 'page-sub', text: `Live rollups from Monthly_Summary (${hub.monthly.length} months), InBody 260 scans & Runna schedule` }),
     ]),
   ]));
+
+  // InBody 260 Body Recomposition Card
+  const scans = hub.plan.inbody || [];
+  if (scans.length) {
+    const first = scans[0];
+    const latest = scans[scans.length - 1];
+    const smmDelta = first.muscle !== null && latest.muscle !== null ? (latest.muscle - first.muscle) : null;
+    const pbfDelta = first.pbf !== null && latest.pbf !== null ? (latest.pbf - first.pbf) : null;
+    frag.appendChild(el('section', { class: 'card', style: { marginBottom: '16px' } }, [
+      el('div', { class: 'card-head' }, [
+        el('div', {}, [
+          el('h3', { class: 'card-title', text: 'InBody 260 Recomposition Trend' }),
+          el('div', { class: 'card-sub', text: `${scans.length} scans (${prettyDate(first.date, false)} to ${prettyDate(latest.date, false)})` }),
+        ]),
+        el('div', { class: 'chip-row' }, [
+          smmDelta !== null ? pill(`SMM ${smmDelta >= 0 ? '+' : ''}${smmDelta.toFixed(1)} kg`, smmDelta >= 0 ? 'green' : 'amber') : null,
+          pbfDelta !== null ? pill(`PBF ${pbfDelta > 0 ? '+' : ''}${pbfDelta.toFixed(1)}%`, pbfDelta <= 0 ? 'green' : 'amber') : null,
+        ]),
+      ]),
+      el('div', { class: 'table-wrap' }, [
+        el('table', { class: 'data-table' }, [
+          el('thead', {}, [el('tr', {}, ['Date', 'Weight (kg)', 'Muscle / SMM (kg)', 'Body Fat (%)', 'Notes'].map((h) => el('th', { text: h })))]),
+          el('tbody', {}, scans.map((sc) => el('tr', {}, [
+            el('td', { class: 'strong', text: prettyDate(sc.date, false) }),
+            el('td', { text: sc.weight !== null ? `${sc.weight.toFixed(1)} kg` : '-' }),
+            el('td', { class: 'strong', text: sc.muscle !== null ? `${sc.muscle.toFixed(1)} kg` : '-' }),
+            el('td', { class: 'strong', text: sc.pbf !== null ? `${sc.pbf.toFixed(1)}%` : '-' }),
+            el('td', { text: sc.note || '' }),
+          ]))),
+        ]),
+      ]),
+    ]));
+  }
 
   // Monthly Run km & Monthly Avg Steps charts
   frag.appendChild(el('section', { class: 'grid grid-2' }, [
@@ -1436,18 +1490,18 @@ export function renderMonthlyView(hub) {
         el('thead', {}, [el('tr', {}, ['Month', 'Days', 'Sleep Score', 'Avg Sleep', 'RHR', 'HRV', 'Recovery', 'Avg Steps', 'Runs', 'Run km', 'Avg Run HR', 'Gym', 'Gym Tonnage'].map((h) => el('th', { text: h })))]),
         el('tbody', {}, hub.monthly.map((m) => el('tr', {}, [
           el('td', { class: 'strong', text: shortMonth(m.month) }),
-          el('td', { text: m.days ?? '—' }),
-          el('td', { text: m.sleepScore ? fmt(m.sleepScore, 1) : '—' }),
-          el('td', { text: m.sleepHr ? `${fmt(m.sleepHr, 2)}h` : '—' }),
-          el('td', { text: m.rhr ? fmt(m.rhr, 1) : '—' }),
-          el('td', { text: m.hrv ? `${fmt(m.hrv, 1)} ms` : '—' }),
-          el('td', { text: m.recovery ? fmt(m.recovery, 1) : '—' }),
-          el('td', { text: m.steps ? fmtInt(m.steps) : '—' }),
-          el('td', { text: m.cardioSessions || '—' }),
-          el('td', { class: 'strong', text: m.runKm ? `${fmt(m.runKm, 1)} km` : '—' }),
-          el('td', { text: m.avgRunHr ? `${Math.round(m.avgRunHr)} bpm` : '—' }),
-          el('td', { text: m.gymSessions ? `${m.gymSessions} (${m.totalSets}s)` : '—' }),
-          el('td', { class: 'strong', text: m.gymVolKg ? `${fmtInt(m.gymVolKg)} kg` : '—' }),
+          el('td', { text: m.days ?? '-' }),
+          el('td', { text: m.sleepScore ? fmt(m.sleepScore, 1) : '-' }),
+          el('td', { text: m.sleepHr ? `${fmt(m.sleepHr, 2)}h` : '-' }),
+          el('td', { text: m.rhr ? fmt(m.rhr, 1) : '-' }),
+          el('td', { text: m.hrv ? `${fmt(m.hrv, 1)} ms` : '-' }),
+          el('td', { text: m.recovery ? fmt(m.recovery, 1) : '-' }),
+          el('td', { text: m.steps ? fmtInt(m.steps) : '-' }),
+          el('td', { text: m.cardioSessions || '-' }),
+          el('td', { class: 'strong', text: m.runKm ? `${fmt(m.runKm, 1)} km` : '-' }),
+          el('td', { text: m.avgRunHr ? `${Math.round(m.avgRunHr)} bpm` : '-' }),
+          el('td', { text: m.gymSessions ? `${m.gymSessions} (${m.totalSets}s)` : '-' }),
+          el('td', { class: 'strong', text: m.gymVolKg ? `${fmtInt(m.gymVolKg)} kg` : '-' }),
         ]))),
       ]),
     ]),
@@ -1467,9 +1521,9 @@ export function renderMonthlyView(hub) {
           const hit = w.planned > 0 && w.actual >= w.planned * 0.9;
           return el('tr', {}, [
             el('td', { class: 'strong', text: `Week ${w.week}` }),
-            el('td', { text: `${prettyDate(w.start, false)} – ${prettyDate(w.end, false)}` }),
+            el('td', { text: `${prettyDate(w.start, false)} - ${prettyDate(w.end, false)}` }),
             el('td', { text: `${w.planned} km` }),
-            el('td', { class: 'strong', text: w.actual > 0 ? `${w.actual} km` : '—' }),
+            el('td', { class: 'strong', text: w.actual > 0 ? `${w.actual} km` : '-' }),
             el('td', {}, [
               w.race ? pill(w.race, 'amber')
                 : hit ? pill('On Target', 'green')

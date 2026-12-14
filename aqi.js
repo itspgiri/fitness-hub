@@ -5,6 +5,7 @@
 
 export const CITIES = [
   { id: 'gurugram', name: 'Gurugram · MG Road Metro', lat: 28.4796, lon: 77.0801, link: 'https://www.aqi.in/dashboard/india/haryana/gurugram' },
+  { id: 'chennai', name: 'Chennai', lat: 13.0827, lon: 80.2707, link: 'https://www.aqi.in/dashboard/india/tamil-nadu/chennai' },
   { id: 'delhi', name: 'New Delhi', lat: 28.6139, lon: 77.2090, link: 'https://www.aqi.in/dashboard/india/delhi' },
   { id: 'noida', name: 'Noida', lat: 28.5355, lon: 77.3910, link: 'https://www.aqi.in/dashboard/india/uttar-pradesh/noida' },
   { id: 'bengaluru', name: 'Bengaluru', lat: 12.9716, lon: 77.5946, link: 'https://www.aqi.in/dashboard/india/karnataka/bangalore' },
@@ -16,7 +17,7 @@ export function aqiVerdict(aqi) {
     return { level: 'unknown', label: 'Checking AQI…', action: 'Loading live air quality', tone: 'info', color: 'var(--cyan)' };
   }
   if (aqi <= 50) {
-    return { level: 'good', label: 'Go Run Outside', action: 'Clean air — ideal for outdoor Zone 2.', tone: 'ok', color: 'var(--green)' };
+    return { level: 'good', label: 'Go Run Outside', action: 'Clean air - ideal for outdoor Zone 2.', tone: 'ok', color: 'var(--green)' };
   }
   if (aqi <= 100) {
     return { level: 'moderate', label: 'OK Outside', action: 'Fine for easy Zone 2; avoid heavy traffic.', tone: 'ok', color: 'var(--green)' };
@@ -25,9 +26,9 @@ export function aqiVerdict(aqi) {
     return { level: 'caution', label: 'Short / Park Only', action: 'Keep strictly Zone 2 or move to treadmill.', tone: 'warn', color: 'var(--amber)' };
   }
   if (aqi <= 200) {
-    return { level: 'unhealthy', label: 'Treadmill Only', action: 'Unhealthy air — swap outdoor run for treadmill.', tone: 'stop', color: 'var(--rose)' };
+    return { level: 'unhealthy', label: 'Treadmill Only', action: 'Unhealthy air - swap outdoor run for treadmill.', tone: 'stop', color: 'var(--rose)' };
   }
-  return { level: 'very_unhealthy', label: 'Stay Indoors', action: 'Very unhealthy AQI — treadmill or strength only.', tone: 'stop', color: 'var(--rose)' };
+  return { level: 'very_unhealthy', label: 'Stay Indoors', action: 'Very unhealthy AQI - treadmill or strength only.', tone: 'stop', color: 'var(--rose)' };
 }
 
 function shortStation(raw) {

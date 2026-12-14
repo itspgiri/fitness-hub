@@ -82,7 +82,7 @@ function clockMinutes(text) {
 export function parsePlan(rows) {
   const plan = {
     meta: {}, rule: {}, zone: {}, target: {}, split: {}, races: [], weeks: [],
-    exercises: {}, warmup: {}, link: {}, period: {},
+    exercises: {}, warmup: {}, link: {}, period: {}, inbody: [],
   };
   rows.forEach((r) => {
     const [section, key, v1, v2, v3, v4, v5, v6, v7] = r;
@@ -90,7 +90,7 @@ export function parsePlan(rows) {
     else if (section === 'rule') plan.rule[key] = v1;
     else if (section === 'zone') plan.zone[key] = { low: num(v1), high: num(v2) };
     else if (section === 'target') plan.target[key] = { value: v1, unit: v2, note: v3 };
-    else if (section === 'split') plan.split[key] = { type: v1, session: v2 };
+    else if (section === 'split') plan.split[key] = { type: v1, session: v2, gymBlock: v3 || '' };
     else if (section === 'race') plan.races.push({ name: v1, distance: v2, date: v3, week: num(v4), note: v5 });
     else if (section === 'runna_week') {
       plan.weeks.push({
@@ -105,11 +105,30 @@ export function parsePlan(rows) {
       (plan.warmup[key] = plan.warmup[key] || []).push({ order: num(v1), move: v2, dose: v3, cue: v4 });
     } else if (section === 'link') plan.link[key] = v1;
     else if (section === 'period') plan.period[key] = v1;
+    else if (section === 'inbody' && isDateString(key)) {
+      plan.inbody.push({ date: key, weight: num(v1), muscle: num(v2), pbf: num(v3), note: v4 || '' });
+    }
   });
   Object.values(plan.exercises).forEach((list) => list.sort((a, b) => a.order - b.order));
   Object.values(plan.warmup).forEach((list) => list.sort((a, b) => a.order - b.order));
   plan.weeks.sort((a, b) => a.week - b.week);
+  plan.inbody.sort((a, b) => (a.date < b.date ? -1 : 1));
   return plan;
+}
+
+export function cycleInfo(hub, today) {
+  const start = hub.plan.period && hub.plan.period.last_start_date;
+  if (!isDateString(start) || start > today) return null;
+  const len = num(hub.plan.period.cycle_length_days) || 28;
+  const rawDays = daysBetween(start, today);
+  const day = (rawDays % len) + 1;
+  let phase = 'Follicular';
+  if (day <= 5) phase = 'Menstrual';
+  else if (day <= 13) phase = 'Follicular';
+  else if (day <= 16) phase = 'Ovulatory';
+  else if (day <= 22) phase = 'Early Luteal';
+  else phase = 'Late Luteal / PMS';
+  return { day, phase, start, len };
 }
 
 // ---- data -------------------------------------------------------------------
@@ -294,14 +313,20 @@ export function weekFor(hub, d) {
 
 export function planned(hub, d) {
   const name = dayName(d);
-  const slot = hub.plan.split[name] || { type: 'rest', session: 'Rest' };
+  const slot = hub.plan.split[name] || { type: 'rest', session: 'Rest', gymBlock: '' };
   const week = weekFor(hub, d);
   if (slot.type === 'run') {
     const km = week ? week[name] : null;
-    if (km === 0) return { type: 'rest', session: 'Rest', km: null };
-    return { type: 'run', session: slot.session, km };
+    if (km === 0) return { type: 'rest', session: 'Rest', km: null, gymBlock: '' };
+    return { type: 'run', session: slot.session, km, gymBlock: '' };
   }
-  return { type: slot.type, session: slot.session, km: null };
+  if (slot.type === 'both') {
+    const km = week ? week[name] : null;
+    const gymBlock = slot.gymBlock || 'Upper Body';
+    if (km === 0 || km === null) return { type: 'gym', session: gymBlock, km: null, gymBlock };
+    return { type: 'both', session: slot.session, km, gymBlock };
+  }
+  return { type: slot.type, session: slot.session, km: null, gymBlock: slot.type === 'gym' ? slot.session : '' };
 }
 
 export function allRaces(hub, d) {
@@ -507,7 +532,7 @@ export function readiness(hub, today, dayType, toggles) {
   const short = sleep < SLEEP_SHORT_HOURS;
 
   const whenPrefix = hasTodaySleep ? 'Slept ' : `Latest synced sleep (${prettyDate(row.date, false)}): `;
-  const parts = [`${whenPrefix}${sleep.toFixed(1)} h` + (row.sleepScore ? ` (Score ${row.sleepScore})` : '') + (short ? ` — under ${SLEEP_SHORT_HOURS} h` : '') + '.'];
+  const parts = [`${whenPrefix}${sleep.toFixed(1)} h` + (row.sleepScore ? ` (Score ${row.sleepScore})` : '') + (short ? ` - under ${SLEEP_SHORT_HOURS} h` : '') + '.'];
   if (!hasTodaySleep) parts.push('Today’s Ring sleep hasn’t synced to your Sheet yet.');
   if (row.recovery) parts.push(`Recovery ${row.recovery}/100.`);
   if (y.hotHr !== null) parts.push(`Yesterday’s run averaged ${y.hotHr} bpm (above Z2 cap ${zone2Max(hub)}).`);
@@ -516,17 +541,17 @@ export function readiness(hub, today, dayType, toggles) {
   const flagged = short || y.any;
   let level = flagged ? 'easy' : 'ok';
   let headline;
-  if (toggles && toggles.ankle) { headline = 'Protect the ankle — no running today'; level = 'stop'; }
+  if (toggles && toggles.ankle) { headline = 'Protect the ankle - no running today'; level = 'stop'; }
   else if (toggles && toggles.feelGood) {
     level = 'ok';
     headline = flagged
-      ? 'You feel good — go with your plan, keep HR ≤ 163'
-      : 'Feeling good & metrics agree — full green light';
+      ? 'You feel good - go with your plan, keep HR ≤ 163'
+      : 'Feeling good & metrics agree - full green light';
   }
-  else if (toggles && toggles.period) { headline = 'Go by feel — honour your energy'; level = 'easy'; }
-  else if (dayType === 'rest') { headline = flagged ? 'Recovery day — well timed' : 'Planned rest & mobility day'; }
-  else if (y.any && y2.any) { headline = 'Two hot/late days — consider swapping'; level = 'swap'; }
-  else { headline = flagged ? 'Dial intensity back — keep it easy' : 'Green light — train as planned'; }
+  else if (toggles && toggles.period) { headline = 'Go by feel - honour your energy'; level = 'easy'; }
+  else if (dayType === 'rest') { headline = flagged ? 'Recovery day - well timed' : 'Planned rest & mobility day'; }
+  else if (y.any && y2.any) { headline = 'Two hot/late days - consider swapping'; level = 'swap'; }
+  else { headline = flagged ? 'Dial intensity back - keep it easy' : 'Green light - train as planned'; }
 
   return { level, headline, text: parts.join(' '), hasTodaySleep };
 }
@@ -552,8 +577,8 @@ export function weekView(hub, today) {
     runs.forEach((a) => { runKm += a.km || 0; });
     runsDone += runs.length ? 1 : 0;
     gymDone += lifts.length ? 1 : 0;
-    if (p.type === 'run') runsPlanned += 1;
-    if (p.type === 'gym') gymPlanned += 1;
+    if (p.type === 'run' || p.type === 'both') runsPlanned += 1;
+    if (p.type === 'gym' || p.type === 'both') gymPlanned += 1;
 
     let done = null;
     if (runs.length || lifts.length) done = 'workout';
@@ -595,7 +620,7 @@ export function recentWins(hub, today) {
       wins.push({
         type: 'lift',
         title: `${u.exercise} PR`,
-        detail: `${formatSet(u.now)} (${prettyDate(s.date, false)}) — up from ${formatSet(u.prev)}`,
+        detail: `${formatSet(u.now)} (${prettyDate(s.date, false)}) - up from ${formatSet(u.prev)}`,
       });
     });
   }
@@ -655,7 +680,7 @@ export function goalTrajectory(hub, today, toggles = {}) {
   const sTarget = stepTarget(hub);
   const z2Hi = zone2Max(hub);
 
-  // 1. Fair Plan Mileage (W1..today — excludes future days of current week!)
+  // 1. Fair Plan Mileage (W1..today - excludes future days of current week!)
   let plannedToDate = 0;
   let actualToDate = 0;
   const runs = footRuns(hub);
@@ -671,7 +696,7 @@ export function goalTrajectory(hub, today, toggles = {}) {
         const d = addDays(w.start, i);
         if (d > today) break;
         const p = planned(hub, d);
-        if (p.type === 'run' && p.km) plannedToDate += p.km;
+        if ((p.type === 'run' || p.type === 'both') && p.km) plannedToDate += p.km;
       }
     }
   });
@@ -679,7 +704,7 @@ export function goalTrajectory(hub, today, toggles = {}) {
   plannedToDate = Math.round(plannedToDate * 10) / 10;
   const planPct = plannedToDate > 0 ? Math.min(125, Math.round((actualToDate / plannedToDate) * 100)) : 100;
 
-  // 2. Strength Hybrid (last 14 days: 50% Sessions vs 6 + 50% Working Sets vs 90 — allows >100% bonus)
+  // 2. Strength Hybrid (last 14 days: 50% Sessions vs 6 + 50% Working Sets vs 90 - allows >100% bonus)
   const from14 = addDays(today, -13);
   const sessions14 = hub.sessions.filter((s) => s.date >= from14 && s.date <= today);
   const lifts14 = sessions14.length;
@@ -716,7 +741,7 @@ export function goalTrajectory(hub, today, toggles = {}) {
     planPct * 0.40 + strengthPct * 0.25 + sleepPct * 0.20 + disciplinePct * 0.15,
   ));
 
-  // Skip / Cheat Budget (80% consistency rule — counts TOTAL runs & lifts done in the month,
+  // Skip / Cheat Budget (80% consistency rule - counts TOTAL runs & lifts done in the month,
   // NEVER penalizing you for swapping days like doing Tuesday's lift on Wednesday!)
   const monthStart = today.slice(0, 8) + '01';
   let monthPlannedRuns = 0;
@@ -724,8 +749,8 @@ export function goalTrajectory(hub, today, toggles = {}) {
   let dCur = monthStart;
   while (dCur < today) {
     const p = planned(hub, dCur);
-    if (p.type === 'run') monthPlannedRuns++;
-    else if (p.type === 'gym') monthPlannedLifts++;
+    if (p.type === 'run' || p.type === 'both') monthPlannedRuns++;
+    if (p.type === 'gym' || p.type === 'both') monthPlannedLifts++;
     dCur = addDays(dCur, 1);
   }
   const monthActualRuns = runs.filter((r) => r.date >= monthStart && r.date <= today).length;
@@ -749,34 +774,34 @@ export function goalTrajectory(hub, today, toggles = {}) {
   let forecast;
 
   if (isPeriod) {
-    callout = 'Rest up — you’re totally fine for race day 🤍';
+    callout = 'Rest up - you’re totally fine for race day 🤍';
     tone = 'ok';
-    forecast = `Period rest is real physiology, not cheating. Take 1–2 recovery days with zero guilt — ${raceTag} is completely safe.`;
+    forecast = `Period rest is real physiology, not cheating. Take 1-2 recovery days with zero guilt - ${raceTag} is completely safe.`;
   } else if (isLowEnergy) {
-    callout = 'Girl, low energy isn’t a free pass — show up for 20 min 💪';
+    callout = 'Girl, low energy isn’t a free pass - show up for 20 min 💪';
     tone = 'stop';
-    forecast = 'Low motivation doesn’t get a skip. Put on your shoes for a 20-min Express lift (3 moves) or easy 2 km walk/jog — action creates energy.';
+    forecast = 'Low motivation doesn’t get a skip. Put on your shoes for a 20-min Express lift (3 moves) or easy 2 km walk/jog - action creates energy.';
   } else if (overallScore >= 100 && recoveringWell) {
-    callout = 'Girl, you are ON FIRE — you’re doing amazing 🔥';
+    callout = 'Girl, you are ON FIRE - you’re doing amazing 🔥';
     tone = 'ok';
     forecast = `${overallScore}% on-goal AND recovering strong (${actualToDate}/${plannedToDate} km · ${lifts14}/6 lifts · ${sleep7 ? sleep7.toFixed(1) + 'h' : '7.5h+'} sleep). You’re going to crush ${raceTag}!`;
   } else if (overallScore >= 80) {
-    callout = 'You’re fine, just relax — right on track ✨';
+    callout = 'You’re fine, just relax - right on track ✨';
     tone = 'ok';
     forecast = `${overallScore}% consistency (${actualToDate}/${plannedToDate} km · ${lifts14}/6 lifts). Stay steady with easy Zone 2 runs and good sleep and you’re golden for ${raceTag}.`;
   } else if (overallScore >= 60) {
     callout = 'Girl, we need to buckle up 💪';
     tone = 'warn';
-    forecast = `You’re dipping into the 60–79% zone. You’ll still hit ${raceTag} if you lock in ${wv.runsLeft || 2} easy runs + ${wv.gymLeft || 1} lift before Sunday.`;
+    forecast = `You’re dipping into the 60-79% zone. You’ll still hit ${raceTag} if you lock in ${wv.runsLeft || 2} easy runs + ${wv.gymLeft || 1} lift before Sunday.`;
   } else {
     callout = 'Girl, you really REALLY need to get your ass up 🚀';
     tone = 'stop';
-    forecast = `Below 60% right now (${actualToDate}/${plannedToDate} km · ${sessions7} sessions in 7d). Stop skipping — get one easy 3 km run or 25-min lift on the board TODAY so ${raceTag} stays on track.`;
+    forecast = `Below 60% right now (${actualToDate}/${plannedToDate} km · ${sessions7} sessions in 7d). Stop skipping - get one easy 3 km run or 25-min lift on the board TODAY so ${raceTag} stays on track.`;
   }
 
   const cheatText = skipsLeftMonth > 0
     ? `Skips left: ${skipsLeftWeek} this week · ${skipsLeftMonth} this month (${monthActualTotal}/${monthPlannedSessions} done)`
-    : `0 skips left this month · ${monthActualTotal}/${monthPlannedSessions} done — no more skipping!`;
+    : `0 skips left this month · ${monthActualTotal}/${monthPlannedSessions} done - no more skipping!`;
 
   return {
     overallScore,
@@ -811,7 +836,7 @@ export function onTrackScorecard(hub, today, toggles = {}) {
   const z2Hi = zone2Max(hub);
   const last7Ring = hub.ringList.slice(-7);
   const last14Ring = hub.ringList.slice(-14);
-  const gentleMode = Boolean(toggles && toggles.period); // Only Period activates Recovery Mode — Low Energy does NOT excuse skipping!
+  const gentleMode = Boolean(toggles && toggles.period); // Only Period activates Recovery Mode - Low Energy does NOT excuse skipping!
 
   // 1. Sleep (7d avg vs 7.5h floor / 8h goal)
   const sleep7 = avg(last7Ring.map((r) => r.sleep));
@@ -841,14 +866,14 @@ export function onTrackScorecard(hub, today, toggles = {}) {
   const pillars = [
     {
       name: 'Sleep (7d)',
-      value: sleep7 !== null ? `${sleep7.toFixed(1)}h avg` : '—',
-      target: 'Goal 7.5–8.0h',
+      value: sleep7 !== null ? `${sleep7.toFixed(1)}h avg` : '-',
+      target: 'Goal 7.5-8.0h',
       status: sleepStatus,
       pct: sleep7 !== null ? Math.min(100, (sleep7 / 8) * 100) : 0,
     },
     {
       name: `Runs (W${wv.weekNum ?? ''})`,
-      value: `${wv.runKm} / ${wv.weekKm ?? '—'} km`,
+      value: `${wv.runKm} / ${wv.weekKm ?? '-'} km`,
       target: gentleMode ? 'Optional on period/low days' : (wv.runsLeft > 0 ? `${wv.runsLeft} run${wv.runsLeft === 1 ? '' : 's'} left` : 'Target hit'),
       status: runStatus,
       pct: Math.min(100, runPct),
@@ -862,14 +887,14 @@ export function onTrackScorecard(hub, today, toggles = {}) {
     },
     {
       name: 'Steps (14d)',
-      value: stepHit !== null ? `${stepHit}% days` : '—',
+      value: stepHit !== null ? `${stepHit}% days` : '-',
       target: `Floor ${sTarget.toLocaleString()}/d`,
       status: stepStatus,
       pct: stepHit ?? 0,
     },
     {
       name: 'Zone 2 HR',
-      value: avgRecentHr !== null ? `${Math.round(avgRecentHr)} bpm` : '—',
+      value: avgRecentHr !== null ? `${Math.round(avgRecentHr)} bpm` : '-',
       target: `Cap ≤ ${z2Hi} bpm`,
       status: z2Status,
       pct: avgRecentHr !== null ? Math.min(100, (z2Hi / avgRecentHr) * 100) : 0,
@@ -889,10 +914,10 @@ export function onTrackScorecard(hub, today, toggles = {}) {
   const strengths = pillars.filter((p) => p.status === 'ok').map((p) => p.name);
   const focus = pillars.find((p) => p.status === 'off') || pillars.find((p) => p.status === 'warn');
   const summary = gentleMode
-    ? 'Period / low-energy mode active — rest, sleep, and easy walks count as full wins. Zero guilt about skipped runs or lifts.'
+    ? 'Period / low-energy mode active - rest, sleep, and easy walks count as full wins. Zero guilt about skipped runs or lifts.'
     : focus
       ? `${okCount}/${scored.length} pillars steady${strengths.length ? ` (${strengths.slice(0, 2).join(' & ')} solid)` : ''}. One easy win next: ${focus.name} (${focus.value} vs ${focus.target}).`
-      : `All ${okCount}/${scored.length} pillars steady — keep this exact rhythm going.`;
+      : `All ${okCount}/${scored.length} pillars steady - keep this exact rhythm going.`;
 
   return { verdict, tone, scorePct, okCount, total: scored.length, summary, pillars };
 }
@@ -910,11 +935,11 @@ export function recalibratePlan(hub, today, reason) {
   if (reason === 'period') {
     return {
       title: 'Period & Exhaustion Bounce-Back Plan',
-      reassurance: 'Period fatigue is real physiology (progesterone drop + iron/fluid shifts) — you did not lose fitness and you do not owe anyone missed workouts.',
+      reassurance: 'Period fatigue is real physiology (progesterone drop + iron/fluid shifts) - you did not lose fitness and you do not owe anyone missed workouts.',
       days: [
         { day: d1, label: 'Pure Rest or 15-Min Easy Walk', detail: 'Hydrate, eat iron + protein, warm shower, and aim for bed before 12:30 am. Zero guilt if you do nothing.' },
         { day: d2, label: 'Gentle Mobility or 20-Min Light Upper', detail: 'Only if energy lifts: 10 min hip/back mobility or 2 light sets of your favorite upper-body moves.' },
-        { day: d3, label: 'Easy Restart (Walk/Jog ≤ 155 bpm)', detail: '2–3 km super easy run/walk or 25-min Express Gym. Resume normal Runna week once cramps & fatigue pass.' },
+        { day: d3, label: 'Easy Restart (Walk/Jog ≤ 155 bpm)', detail: '2-3 km super easy run/walk or 25-min Express Gym. Resume normal Runna week once cramps & fatigue pass.' },
       ],
     };
   }
@@ -923,18 +948,18 @@ export function recalibratePlan(hub, today, reason) {
     const remaining = wv.days.filter((d) => d.date >= today && d.planned.type !== 'rest');
     const firstNext = remaining[0];
     return {
-      title: 'Clean Slate — Zero Cramming Plan',
-      reassurance: 'Missing 3–5 days loses ZERO aerobic fitness or strength. Golden rule: NEVER try to "make up" missed runs — cramming causes injury.',
+      title: 'Clean Slate - Zero Cramming Plan',
+      reassurance: 'Missing 3-5 days loses ZERO aerobic fitness or strength. Golden rule: NEVER try to "make up" missed runs - cramming causes injury.',
       days: [
         {
           day: d1,
           label: firstNext ? `Pick up gently: ${firstNext.planned.session}` : 'Easy 20-Min Walk + Mobility',
           detail: firstNext && firstNext.planned.type === 'run'
             ? `Do just ${Math.max(2, Math.round((firstNext.planned.km || 3) * 0.75 * 2) / 2)} km super easy (≤ ${z2Hi} bpm) to break the ice.`
-            : 'Do just the first 3 compound lifts (2 sets each) — getting through the door is 100% of the win.',
+            : 'Do just the first 3 compound lifts (2 sets each) - getting through the door is 100% of the win.',
         },
         { day: d2, label: `Normal rhythm: ${nextPlan2.session}`, detail: 'Keep effort conversational and finish before 8:00 pm so sleep stays strong.' },
-        { day: d3, label: `Back in groove: ${nextPlan3.session}`, detail: 'Move straight into next week’s Runna plan as written — leave the skipped days behind.' },
+        { day: d3, label: `Back in groove: ${nextPlan3.session}`, detail: 'Move straight into next week’s Runna plan as written - leave the skipped days behind.' },
       ],
     };
   }
@@ -951,10 +976,10 @@ export function recalibratePlan(hub, today, reason) {
   }
   return {
     title: 'Ankle-Safe 5-Day Pivot Plan',
-    reassurance: 'Protecting a swollen ankle now saves weeks later — you can keep building upper-body & core strength while the ankle settles.',
+    reassurance: 'Protecting a swollen ankle now saves weeks later - you can keep building upper-body & core strength while the ankle settles.',
     days: [
       { day: d1, label: 'Hard Stop on Running + Rest/Elevate', detail: 'Zero impact, zero running. Gentle pain-free ankle circles only if comfortable.' },
-      { day: d2, label: 'Seated Upper Body / Core Only', detail: 'Upper A or Upper B seated/supported lifts — skip standing heavy loads.' },
+      { day: d2, label: 'Seated Upper Body / Core Only', detail: 'Upper A or Upper B seated/supported lifts - skip standing heavy loads.' },
       { day: d3, label: 'Re-check Swelling', detail: 'Only return to easy 2 km walk/jog once swelling is 100% gone for 24+ hours.' },
     ],
   };
@@ -985,7 +1010,7 @@ export function autoFallback(hub, today, planDay, toggles) {
   if (tempRing.skinTemp !== null && last7Temp !== null && tempRing.skinTemp >= last7Temp + 0.4) {
     triggers.push({ key: 'temp', label: `Skin temp +${(tempRing.skinTemp - last7Temp).toFixed(2)} °C above baseline`, severity: 'warn' });
   }
-  if (toggles && toggles.period) triggers.push({ key: 'period', label: 'Period — go by feel', severity: 'warn' });
+  if (toggles && toggles.period) triggers.push({ key: 'period', label: 'Period - go by feel', severity: 'warn' });
   if (toggles && toggles.low) triggers.push({ key: 'low', label: 'Low energy check-in', severity: 'warn' });
   if (toggles && toggles.short) triggers.push({ key: 'short', label: 'Short on time (25-min Express)', severity: 'info' });
   if (toggles && toggles.late) triggers.push({ key: 'late', label: 'After 7:30 pm (8 pm sleep cutoff)', severity: 'warn' });
@@ -1007,13 +1032,13 @@ export function autoFallback(hub, today, planDay, toggles) {
       actions.push('Zero running until ankle swelling is 100% gone.');
       actions.push('Optional: 20 min core/upper-body or pure rest + elevation.');
     } else if (hasLate) {
-      headline = 'Protect Tonight’s Sleep — Easy Walk Only';
+      headline = 'Protect Tonight’s Sleep - Easy Walk Only';
       actions.push('Skip hard cardio after 8:00 pm; do a 20-min easy walk + stretch.');
     } else {
       const capKm = planDay.km ? Math.max(2, Math.round(planDay.km * 0.65 * 2) / 2) : 2.5;
-      headline = `Easy Fallback Run — ${capKm} km @ ≤ ${z2Hi - 8} bpm`;
+      headline = `Easy Fallback Run - ${capKm} km @ ≤ ${z2Hi - 8} bpm`;
       actions.push(`Cap distance at ~${capKm} km (or 20 min easy run/walk) instead of ${planDay.km || 'full'} km.`);
-      actions.push(`Lower HR ceiling to ≤ ${z2Hi - 8} bpm — take walk breaks early.`);
+      actions.push(`Lower HR ceiling to ≤ ${z2Hi - 8} bpm - take walk breaks early.`);
     }
   } else if (planDay.type === 'gym') {
     if (hasLate) {
@@ -1022,15 +1047,15 @@ export function autoFallback(hub, today, planDay, toggles) {
     } else if (hasShort) {
       headline = '25-Min Express Gym (Top 3 Lifts Only)';
       expressGym = true;
-      actions.push('Hit only the first 3 compound lifts (2 working sets each) — accessories optional.');
+      actions.push('Hit only the first 3 compound lifts (2 working sets each) - accessories optional.');
       actions.push('Hold last session’s weights; focus on crisp form.');
     } else {
       headline = 'Recovery-Adjusted Gym (-1 Set, Hold Weights)';
       actions.push('Drop 1 working set per exercise (2 sets instead of 3).');
-      actions.push('Hold last session’s weights — save PR attempts for a green recovery day.');
+      actions.push('Hold last session’s weights - save PR attempts for a green recovery day.');
     }
   } else {
-    headline = 'Rest Day — Prioritize Recovery';
+    headline = 'Rest Day - Prioritize Recovery';
     actions.push('Aim for early bed (< 12:30 am), hydration, and easy walking.');
   }
 
@@ -1051,7 +1076,7 @@ function bedtimeHoursFromMidnight(bt) {
 export function sleepSweetSpot(hub) {
   const buckets = [
     { id: 'early', label: 'Before 1:00 am', rows: [] },
-    { id: 'mid', label: '1:00 – 2:00 am', rows: [] },
+    { id: 'mid', label: '1:00 - 2:00 am', rows: [] },
     { id: 'late', label: 'After 2:00 am', rows: [] },
   ];
   hub.ringList.forEach((r) => {
@@ -1148,7 +1173,7 @@ export function overloadNudge(last) {
   }
   if (reps !== null && reps >= 12) {
     const inc = kg >= 20 ? 2.5 : 1;
-    return `Try ${kg + inc} kg × 8–10`;
+    return `Try ${kg + inc} kg × 8-10`;
   }
   if (reps !== null) return `Aim ${kg} kg × ${reps + 1}`;
   return null;

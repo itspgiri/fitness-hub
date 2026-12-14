@@ -82,7 +82,7 @@ export function radialRing({
   }
 
   const valText = displayValue !== null ? String(displayValue)
-    : (value === null || value === undefined ? '—' : String(Math.round(value)));
+    : (value === null || value === undefined ? '-' : String(Math.round(value)));
 
   const txt = svgEl('text', {
     x: size / 2, y: sublabel ? size / 2 - 2 : size / 2 + 5,

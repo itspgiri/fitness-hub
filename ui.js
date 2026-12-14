@@ -1,4 +1,4 @@
-// Safe DOM helpers — zero innerHTML, strict textContent & createElement only.
+// Safe DOM helpers - zero innerHTML, strict textContent & createElement only.
 
 import { sparkline } from './charts.js';
 
@@ -41,7 +41,7 @@ export function kpiCard({ label, value, unit = '', sub = '', badge = null, spark
     badge,
   ]);
   const valRow = el('div', { class: 'kpi-val' }, [
-    value === null || value === undefined || value === '' ? '—' : String(value),
+    value === null || value === undefined || value === '' ? '-' : String(value),
     unit ? el('span', { class: 'kpi-unit', text: unit }) : null,
   ]);
   const kids = [top, valRow];

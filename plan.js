@@ -706,6 +706,7 @@ export function goalTrajectory(hub, today, toggles = {}) {
 
   // 2. Strength Hybrid (last 14 days: 50% Sessions vs 6 + 50% Working Sets vs 90 - allows >100% bonus)
   const from14 = addDays(today, -13);
+  const runs14 = runs.filter((r) => r.date >= from14 && r.date <= today).length;
   const sessions14 = hub.sessions.filter((s) => s.date >= from14 && s.date <= today);
   const lifts14 = sessions14.length;
   const workingSets14 = sum(sessions14.map((s) => {
@@ -755,19 +756,27 @@ export function goalTrajectory(hub, today, toggles = {}) {
   }
   const monthActualRuns = runs.filter((r) => r.date >= monthStart && r.date <= today).length;
   const monthActualLifts = hub.sessions.filter((s) => s.date >= monthStart && s.date <= today).length;
-  const monthActualTotal = monthActualRuns + monthActualLifts;
   const monthPlannedSessions = monthPlannedRuns + monthPlannedLifts;
-  const monthMissedSessions = Math.max(0, monthPlannedSessions - monthActualTotal);
+  // Track missed runs & lifts separately so extra gym sessions never mask missed runs!
+  const monthMissedRuns = Math.max(0, monthPlannedRuns - monthActualRuns);
+  const monthMissedLifts = Math.max(0, monthPlannedLifts - monthActualLifts);
+  const monthMissedSessions = monthMissedRuns + monthMissedLifts;
+  const monthRunBudget = Math.max(2, Math.round(monthPlannedRuns * 0.20));
+  const runSkipsLeftMonth = Math.max(0, monthRunBudget - monthMissedRuns);
   const monthBudget = Math.max(4, Math.round(monthPlannedSessions * 0.20));
   const skipsLeftMonth = Math.max(0, monthBudget - monthMissedSessions);
-  const weekPlannedToDate = wv.days.filter((d) => d.date < today && d.planned.type !== 'rest').length;
-  const weekDoneTotal = wv.runsDone + wv.gymDone;
-  const weekMissed = Math.max(0, weekPlannedToDate - weekDoneTotal);
+
+  const weekPlannedRunsToDate = wv.days.filter((d) => d.date < today && (d.planned.type === 'run' || d.planned.type === 'both')).length;
+  const weekPlannedLiftsToDate = wv.days.filter((d) => d.date < today && (d.planned.type === 'gym' || d.planned.type === 'both')).length;
+  const weekMissedRuns = Math.max(0, weekPlannedRunsToDate - wv.runsDone);
+  const weekMissedLifts = Math.max(0, weekPlannedLiftsToDate - wv.gymDone);
+  const weekMissed = weekMissedRuns + weekMissedLifts;
   const skipsLeftWeek = Math.max(0, 1 - weekMissed);
 
   const longest = runs.reduce((best, r) => (r.km !== null && (!best || r.km > best.km) ? r : best), null);
   const longestKm = longest ? longest.km : 0;
   const raceTag = race ? `${race.name} (${race.days}d away)` : 'your 10K goal';
+  const runningLagging = planPct < 65 || runs14 < 4;
 
   let callout;
   let tone;
@@ -781,6 +790,10 @@ export function goalTrajectory(hub, today, toggles = {}) {
     callout = 'Girl, low energy isn’t a free pass - show up for 20 min 💪';
     tone = 'stop';
     forecast = 'Low motivation doesn’t get a skip. Put on your shoes for a 20-min Express lift (3 moves) or easy 2 km walk/jog - action creates energy.';
+  } else if (overallScore >= 80 && runningLagging) {
+    callout = 'Strength & sleep are 🔥, but running mileage is lagging!';
+    tone = 'warn';
+    forecast = `${overallScore}% overall (${lifts14}/6 lifts), but only ${actualToDate}/${plannedToDate} km (${planPct}%, ${runs14} run${runs14 === 1 ? '' : 's'} in 14d) for ${raceTag}. Lock in 3 easy Zone 2 runs/wk so lifting stops masking missed runs.`;
   } else if (overallScore >= 100 && recoveringWell) {
     callout = 'Girl, you are ON FIRE - you’re doing amazing 🔥';
     tone = 'ok';
@@ -799,9 +812,14 @@ export function goalTrajectory(hub, today, toggles = {}) {
     forecast = `Below 60% right now (${actualToDate}/${plannedToDate} km · ${sessions7} sessions in 7d). Stop skipping - get one easy 3 km run or 25-min lift on the board TODAY so ${raceTag} stays on track.`;
   }
 
-  const cheatText = skipsLeftMonth > 0
-    ? `Skips left: ${skipsLeftWeek} this week · ${skipsLeftMonth} this month (${monthActualTotal}/${monthPlannedSessions} done)`
-    : `0 skips left this month · ${monthActualTotal}/${monthPlannedSessions} done - no more skipping!`;
+  let cheatText;
+  if (skipsLeftMonth === 0) {
+    cheatText = `Runs: ${monthActualRuns}/${monthPlannedRuns} · Lifts: ${monthActualLifts}/${monthPlannedLifts} · 0 skips left this month - no more skipping!`;
+  } else if (runSkipsLeftMonth === 0) {
+    cheatText = `Runs: ${monthActualRuns}/${monthPlannedRuns} (0 run skips left!) · Lifts: ${monthActualLifts}/${monthPlannedLifts} · Lock in your next Zone 2 run`;
+  } else {
+    cheatText = `Runs: ${monthActualRuns}/${monthPlannedRuns} (${runSkipsLeftMonth} run skip${runSkipsLeftMonth === 1 ? '' : 's'} left) · Lifts: ${monthActualLifts}/${monthPlannedLifts} · Skips left: ${skipsLeftWeek} this wk, ${skipsLeftMonth} this mo`;
+  }
 
   return {
     overallScore,
@@ -811,8 +829,15 @@ export function goalTrajectory(hub, today, toggles = {}) {
     cheatText,
     skipsLeftWeek,
     skipsLeftMonth,
+    runSkipsLeftMonth,
+    monthActualRuns,
+    monthPlannedRuns,
+    monthActualLifts,
+    monthPlannedLifts,
     monthMissedSessions,
     monthBudget,
+    runs14,
+    runningLagging,
     curWeek,
     actualSoFar: actualToDate,
     plannedSoFar: plannedToDate,

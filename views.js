@@ -12,10 +12,10 @@ import {
   runnaProgress, runningPRs, sessionTotals, shoeMileage, shortMonth, sleepDebt7d,
   sleepSweetSpot, stepTarget, strengthPRWall, sum, trackedExercises, weekView, zone2Low,
   zone2Max,
-} from './plan.js?v=20261214a';
-import { barChart, icon, lineChart, radialRing, zoneBar } from './charts.js?v=20261214a';
-import { el, kpiCard, legend, pill, safeExternalLink } from './ui.js?v=20261214a';
-import { CITIES } from './aqi.js?v=20261214a';
+} from './plan.js?v=20261214b';
+import { barChart, icon, lineChart, radialRing, zoneBar } from './charts.js?v=20261214b';
+import { el, kpiCard, legend, pill, safeExternalLink } from './ui.js?v=20261214b';
+import { CITIES } from './aqi.js?v=20261214b';
 
 const fmt = (n, d = 1) => (n === null || n === undefined || !Number.isFinite(n) ? '-' : n.toFixed(d));
 const fmtInt = (n) => (n === null || n === undefined || !Number.isFinite(n) ? '-' : Math.round(n).toLocaleString());
@@ -224,7 +224,7 @@ export function renderTodayView(hub, state, redraw) {
       class: 'detail-panel',
       style: {
         marginBottom: '14px',
-        borderLeft: `3px solid ${traj.skipsLeftMonth === 0 ? 'var(--rose)' : 'var(--amber)'}`,
+        borderLeft: `3px solid ${traj.skipsLeftMonth === 0 || traj.runSkipsLeftMonth === 0 ? 'var(--rose)' : 'var(--amber)'}`,
         padding: '9px 13px',
       },
     }, [
@@ -237,7 +237,7 @@ export function renderTodayView(hub, state, redraw) {
           el('span', { class: 'tabular', text: `${traj.actualSoFar} / ${traj.plannedSoFar} km (${traj.planPct}%)` }),
         ]),
         el('div', { class: 'mini-bar', style: { marginTop: '6px' } }, [
-          el('div', { class: 'mini-bar-fill', style: { width: `${Math.max(4, traj.planPct)}%`, background: traj.planPct >= 80 ? 'var(--green)' : 'var(--cyan)' } }),
+          el('div', { class: 'mini-bar-fill', style: { width: `${Math.max(4, traj.planPct)}%`, background: traj.planPct >= 80 ? 'var(--green)' : (traj.planPct < 65 ? 'var(--amber)' : 'var(--cyan)') } }),
         ]),
       ]),
       el('div', {}, [
